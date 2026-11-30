@@ -130,23 +130,28 @@ def audio_overlaps(audio, start, end):
     return audio_start < end and (audio_duration is None or audio_start + audio_duration > start)
 
 
-def passthrough_options():
+def ffmpeg_options():
     # Older FFmpeg uses -vsync, which was removed after -fps_mode was added.
     help_text = run(["ffmpeg", "-hide_banner", "-h", "full"])
-    return ("-fps_mode:v", "passthrough") if "-fps_mode" in help_text else ("-vsync", "0")
+    frame_sync = ("-fps_mode:v", "passthrough") if "-fps_mode" in help_text else ("-vsync", "0")
+    colorbalance_help = run(["ffmpeg", "-hide_banner", "-h", "filter=colorbalance"])
+    preserve_lightness = any(line.split()[:1] == ["pl"] for line in colorbalance_help.splitlines())
+    return frame_sync, preserve_lightness
 
 
-def render(source, output, video, preset, changes, frame_sync):
+def render(source, output, video, preset, changes, options):
+    frame_sync, preserve_lightness = options
     trim = preset.trim_edges and len(video.frame_pts) >= 4
     start = video.frame_pts[int(trim)] * video.time_base
     end = (video.frame_pts[-1] if trim else video.end_pts) * video.time_base
     left, top, right, bottom = preset.crop
     width = video.width - left - right
     height = video.height - top - bottom
+    grade = preset.grade if preserve_lightness else preset.grade.replace(":pl=1", "")
     filters = [f"trim=start_frame=1:end_frame={len(video.frame_pts) - 1}"] if trim else []
     filters.extend([
         "setpts=PTS-STARTPTS", "format=yuv444p",
-        f"crop={width}:{height}:{left}:{top}:exact=1", preset.grade,
+        f"crop={width}:{height}:{left}:{top}:exact=1", grade,
     ])
     if width % 2 or height % 2:
         filters.extend(["format=yuv444p", "pad=ceil(iw/2)*2:ceil(ih/2)*2:0:0"])
@@ -225,7 +230,7 @@ def export_variants(source: Path, destination: Path) -> tuple[list[Path], Path]:
     identifier_key = metadata_key(video.tags, "identifier")
     identifiers = {video.tags.get(identifier_key, "").casefold()}
     names = [f"{preset.name}.mp4" for preset in PRESETS]
-    frame_sync = passthrough_options()
+    options = ffmpeg_options()
     destination.parent.mkdir(parents=True, exist_ok=True)
 
     with TemporaryDirectory(prefix=".aigc-delivery-", dir=destination.parent) as temporary:
@@ -238,7 +243,7 @@ def export_variants(source: Path, destination: Path) -> tuple[list[Path], Path]:
                 identifier = str(uuid4())
             identifiers.add(identifier)
             target = stage / name
-            expected_media = render(source, target, video, preset, {**changes, identifier_key: identifier}, frame_sync)
+            expected_media = render(source, target, video, preset, {**changes, identifier_key: identifier}, options)
             verify(target, expected_media, {**ai_flag_check, identifier_key: identifier})
             rows.append((name, identifier, raw_aigc, source_hash, sha256(target), "verified"))
 
