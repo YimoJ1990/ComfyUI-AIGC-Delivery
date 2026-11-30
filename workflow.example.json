@@ -6,7 +6,7 @@
       "id": 1,
       "type": "AIGCDeliveryCopy",
       "pos": [160, 120],
-      "size": [540, 230],
+      "size": [540, 320],
       "flags": {},
       "order": 0,
       "mode": 0,
@@ -17,7 +17,10 @@
       "outputs": [
         {"name": "output_directory", "type": "STRING", "links": null, "slot_index": 0},
         {"name": "provenance_csv", "type": "STRING", "links": null, "slot_index": 1},
-        {"name": "file_count", "type": "INT", "links": null, "slot_index": 2}
+        {"name": "variant_1", "type": "STRING", "links": null, "slot_index": 2},
+        {"name": "variant_2", "type": "STRING", "links": null, "slot_index": 3},
+        {"name": "variant_3", "type": "STRING", "links": null, "slot_index": 4},
+        {"name": "variant_4", "type": "STRING", "links": null, "slot_index": 5}
       ],
       "properties": {"Node name for S&R": "AIGCDeliveryCopy"},
       "widgets_values": ["", "aigc_delivery"]
