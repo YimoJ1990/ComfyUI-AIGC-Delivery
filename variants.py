@@ -8,9 +8,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from .delivery import AI_STATUS_KEYS, REPORT_FIELDS, REPORT_NAME, delivery_changes, metadata_key, run, sha256
+from .delivery import REPORT_FIELDS, REPORT_NAME, delivery_changes, metadata_key, run, sha256
 
 
+AI_STATUS_KEYS = ("ai_generated", "ai_content_label")
 MUXER_TAGS = ("major_brand", "minor_version", "compatible_brands")
 
 
@@ -145,7 +146,7 @@ def ffmpeg_options(video):
     return (*timing, "-video_track_timescale", str(video.time_base.denominator)), preserve_lightness
 
 
-def render(source, output, video, preset, changes, options, has_structured_label):
+def render(source, output, video, preset, changes, options):
     timing, preserve_lightness = options
     trim = preset.trim_edges and len(video.frame_pts) >= 4
     start = video.frame_pts[int(trim)] * video.time_base
@@ -177,8 +178,7 @@ def render(source, output, video, preset, changes, options, has_structured_label
         selected_tracks.append(("a", video.audio))
     for kind, track in selected_tracks:
         tags = track.get("tags", {})
-        removed = ("AIGC", "identifier", *AI_STATUS_KEYS) if has_structured_label else ("AIGC", "identifier")
-        for name in removed:
+        for name in ("AIGC", "identifier"):
             key = metadata_key(tags, name)
             if key in tags:
                 command.extend([f"-metadata:s:{kind}:0", f"{key}="])
@@ -190,7 +190,7 @@ def render(source, output, video, preset, changes, options, has_structured_label
     return dimensions, len(video.frame_pts) - (2 if trim else 0), has_audio
 
 
-def verify(output, expected_media, expected_tags, has_structured_label):
+def verify(output, expected_media, expected_tags):
     if not output.is_file() or not output.stat().st_size:
         raise RuntimeError(f"FFmpeg did not create {output.name}.")
     data = probe(output, "-count_frames", "-show_streams", "-show_format")
@@ -207,14 +207,9 @@ def verify(output, expected_media, expected_tags, has_structured_label):
     for name, value in expected_tags.items():
         if tags.get(metadata_key(tags, name)) != value:
             raise RuntimeError(f"The {name} metadata did not pass readback in {output.name}.")
-    if metadata_key(tags, "AIGC") != "AIGC" or tags.get("AIGC") != expected_tags.get("AIGC"):
-        raise RuntimeError(f"The container AIGC block did not match the source in {output.name}.")
-    track_tags = [stream.get("tags", {}) for stream in streams]
-    if any(metadata_key(scope, "AIGC") in scope for scope in track_tags):
-        raise RuntimeError(f"The AIGC block must be stored once at container level in {output.name}.")
-    if has_structured_label and any(metadata_key(scope, name) in scope
-                                    for scope in [tags, *track_tags] for name in AI_STATUS_KEYS):
-        raise RuntimeError(f"Redundant AI disclosure flags were present with the AIGC block in {output.name}.")
+    for scope in [tags, *(stream.get("tags", {}) for stream in streams)]:
+        if metadata_key(scope, "AIGC") in scope:
+            raise RuntimeError(f"Inherited AIGC metadata was still present in {output.name}.")
 
 
 def export_variants(source: Path, destination: Path) -> tuple[list[Path], Path]:
@@ -226,8 +221,14 @@ def export_variants(source: Path, destination: Path) -> tuple[list[Path], Path]:
 
     source_hash = sha256(source)
     video = inspect_source(source)
-    raw_aigc, changes, has_structured_label = delivery_changes(source.name, video.tags)
-    expected_tags = {key: value for key, value in changes.items() if value is not None}
+    raw_aigc, changes = delivery_changes(source.name, video.tags)
+    status = {}
+    for name in AI_STATUS_KEYS:
+        key = metadata_key(video.tags, name)
+        if key in video.tags:
+            status[key] = video.tags[key]
+    changes = {**status, **changes}
+    ai_flag_check = {key: value for key, value in changes.items() if value is not None}
     for name in MUXER_TAGS:
         key = metadata_key(video.tags, name)
         if key in video.tags:
@@ -248,9 +249,8 @@ def export_variants(source: Path, destination: Path) -> tuple[list[Path], Path]:
                 identifier = str(uuid4())
             identifiers.add(identifier)
             target = stage / name
-            expected_media = render(source, target, video, preset, {**changes, identifier_key: identifier}, options,
-                                    has_structured_label)
-            verify(target, expected_media, {**expected_tags, identifier_key: identifier}, has_structured_label)
+            expected_media = render(source, target, video, preset, {**changes, identifier_key: identifier}, options)
+            verify(target, expected_media, {**ai_flag_check, identifier_key: identifier})
             rows.append((name, identifier, raw_aigc, source_hash, sha256(target), "verified"))
 
         if sha256(source) != source_hash:

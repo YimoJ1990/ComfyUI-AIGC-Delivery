@@ -10,7 +10,6 @@ import subprocess
 REPORT_NAME = "aigc-provenance.csv"
 REPORT_FIELDS = ("file", "identifier", "original_aigc", "source_sha256", "output_sha256", "metadata_check")
 PROVENANCE_FIELDS = ("ContentProducer", "ProduceID", "ReservedCode1")
-AI_STATUS_KEYS = ("ai_generated", "ai_content_label")
 
 
 def run(command):
@@ -50,14 +49,9 @@ def metadata_key(tags, name):
 
 
 def delivery_changes(relative, tags):
-    status = {}
-    for name in AI_STATUS_KEYS:
-        status_key = metadata_key(tags, name)
-        if status_key in tags:
-            status[status_key] = tags[status_key]
     key = metadata_key(tags, "AIGC")
     if key not in tags:
-        return "", status, False
+        return "", {}
     raw = tags[key]
     try:
         aigc = json.loads(raw, object_pairs_hook=no_duplicate_json_keys, parse_constant=invalid_json_number)
@@ -66,10 +60,9 @@ def delivery_changes(relative, tags):
     if not isinstance(aigc, dict) or any(not isinstance(aigc.get(field), str) for field in PROVENANCE_FIELDS):
         raise ValueError(f"Original AIGC provenance fields are incomplete or malformed: {relative}")
 
-    changes = {} if key == "AIGC" else {key: None}
-    changes["AIGC"] = raw
+    changes = {key: None}
     if "Label" not in aigc:
-        return raw, {**status, **changes}, False
+        return raw, changes
     label = aigc["Label"]
     if type(label) not in (str, int) or str(label) not in ("1", "2", "3"):
         raise ValueError(f"Unsupported AIGC Label in {relative}")
@@ -77,6 +70,6 @@ def delivery_changes(relative, tags):
     name = metadata_key(tags, name)
     if name in tags and tags[name].casefold() != value:
         raise ValueError(f"Existing {name} conflicts with the AIGC Label in {relative}")
-    for status_name in AI_STATUS_KEYS:
-        changes[metadata_key(tags, status_name)] = None
-    return raw, changes, True
+    if name not in tags:
+        changes[name] = value
+    return raw, changes
