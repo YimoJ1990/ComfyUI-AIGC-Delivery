@@ -37,7 +37,7 @@ Each run writes to a separate directory under `ComfyUI/output/aigc_delivery/` by
 
 The fourth variant also trims a frame from each end when the source has at least four frames. The node preserves the cropped dimensions, padding odd dimensions to the nearest even size for H.264. Each variant is encoded as H.264 MP4 with AAC when the source has audio.
 
-The `aigc-provenance.csv` report links the four variants to their source. It records the original AIGC JSON when present and the SHA-256 hashes of the source and variants. The variants omit the inherited AIGC JSON and carry an AI-generated indication when the source label confirms AI generation. Use the publishing platform's AI content disclosure when posting.
+The `aigc-provenance.csv` report links the four variants to their source. It records the original AIGC JSON when present and the SHA-256 hashes of the source and variants. Each MP4 retains the source `AIGC` JSON exactly when present. A labeled AIGC block replaces separate `ai_generated` and `ai_content_label` flags. For sources without a labeled block, existing disclosure flags are retained. Use the publishing platform's AI content disclosure when posting.
 
 ## RunningHub deployment
 
