@@ -1,11 +1,11 @@
 {
-  "last_node_id": 2,
-  "last_link_id": 1,
+  "last_node_id": 6,
+  "last_link_id": 5,
   "nodes": [
     {
       "id": 1,
       "type": "LoadVideo",
-      "pos": [90, 145],
+      "pos": [90, 365],
       "size": [320, 210],
       "flags": {},
       "order": 0,
@@ -17,41 +17,94 @@
     },
     {
       "id": 2,
-      "type": "AIGCDeliveryCopy",
+      "type": "VideoVariantExporter",
       "title": "Video Variant Exporter",
-      "pos": [475, 145],
-      "size": [510, 320],
+      "pos": [475, 365],
+      "size": [290, 150],
       "flags": {},
       "order": 1,
       "mode": 0,
-      "inputs": [
-        {"name": "vhs_filenames", "type": "VHS_FILENAMES", "link": null},
-        {"name": "video", "type": "VIDEO", "link": 1}
-      ],
+      "inputs": [{"name": "video", "type": "VIDEO", "link": 1}],
       "outputs": [
-        {"name": "output_directory", "type": "STRING", "links": null, "slot_index": 0},
-        {"name": "provenance_csv", "type": "STRING", "links": null, "slot_index": 1},
-        {"name": "variant_1", "type": "STRING", "links": null, "slot_index": 2},
-        {"name": "variant_2", "type": "STRING", "links": null, "slot_index": 3},
-        {"name": "variant_3", "type": "STRING", "links": null, "slot_index": 4},
-        {"name": "variant_4", "type": "STRING", "links": null, "slot_index": 5}
+        {"name": "variant_1", "type": "VIDEO", "links": [2], "slot_index": 0},
+        {"name": "variant_2", "type": "VIDEO", "links": [3], "slot_index": 1},
+        {"name": "variant_3", "type": "VIDEO", "links": [4], "slot_index": 2},
+        {"name": "variant_4", "type": "VIDEO", "links": [5], "slot_index": 3}
       ],
-      "properties": {"Node name for S&R": "AIGCDeliveryCopy"},
-      "widgets_values": ["", "aigc_delivery"]
+      "properties": {"Node name for S&R": "VideoVariantExporter"},
+      "widgets_values": []
+    },
+    {
+      "id": 3,
+      "type": "SaveVideo",
+      "title": "Save Video 1",
+      "pos": [865, 115],
+      "size": [330, 150],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [{"name": "video", "type": "VIDEO", "link": 2}],
+      "properties": {"Node name for S&R": "SaveVideo"},
+      "widgets_values": ["video_variants/v01", "mp4", "auto"]
+    },
+    {
+      "id": 4,
+      "type": "SaveVideo",
+      "title": "Save Video 2",
+      "pos": [865, 310],
+      "size": [330, 150],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [{"name": "video", "type": "VIDEO", "link": 3}],
+      "properties": {"Node name for S&R": "SaveVideo"},
+      "widgets_values": ["video_variants/v02", "mp4", "auto"]
+    },
+    {
+      "id": 5,
+      "type": "SaveVideo",
+      "title": "Save Video 3",
+      "pos": [865, 505],
+      "size": [330, 150],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [{"name": "video", "type": "VIDEO", "link": 4}],
+      "properties": {"Node name for S&R": "SaveVideo"},
+      "widgets_values": ["video_variants/v03", "mp4", "auto"]
+    },
+    {
+      "id": 6,
+      "type": "SaveVideo",
+      "title": "Save Video 4",
+      "pos": [865, 700],
+      "size": [330, 150],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [{"name": "video", "type": "VIDEO", "link": 5}],
+      "properties": {"Node name for S&R": "SaveVideo"},
+      "widgets_values": ["video_variants/v04", "mp4", "auto"]
     }
   ],
-  "links": [[1, 1, 0, 2, 1, "VIDEO"]],
+  "links": [
+    [1, 1, 0, 2, 0, "VIDEO"],
+    [2, 2, 0, 3, 0, "VIDEO"],
+    [3, 2, 1, 4, 0, "VIDEO"],
+    [4, 2, 2, 5, 0, "VIDEO"],
+    [5, 2, 3, 6, 0, "VIDEO"]
+  ],
   "groups": [
     {
       "id": 1,
-      "title": "4 MP4s and CSV in output/aigc_delivery/",
-      "bounding": [453, 94, 554, 393],
+      "title": "MP4 Outputs",
+      "bounding": [840, 50, 380, 830],
       "color": "#3f789e",
       "font_size": 22,
       "flags": {}
     }
   ],
   "config": {},
-  "extra": {"ds": {"scale": 1, "offset": [0, 0]}},
+  "extra": {"ds": {"scale": 0.85, "offset": [0, 0]}},
   "version": 0.4
 }

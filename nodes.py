@@ -91,6 +91,59 @@ def output_root(output_name: str, comfy_output: Path) -> Path:
     return target
 
 
+def comfy_directories() -> dict[str, Path]:
+    return {
+        "input": Path(folder_paths.get_input_directory()).resolve(),
+        "output": Path(folder_paths.get_output_directory()).resolve(),
+        "temp": Path(folder_paths.get_temp_directory()).resolve(),
+    }
+
+
+def validate_export_source(source: Path):
+    if not source.is_file() or source.suffix.lower() != ".mp4":
+        raise ValueError(f"Select one existing MP4 file in place of {source}.")
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        raise RuntimeError("Add the directory containing ffmpeg and ffprobe to the ComfyUI process PATH.")
+
+
+def export_run_id() -> str:
+    return f"{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:8]}"
+
+
+class VideoVariantExporter:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "video": ("VIDEO", {"tooltip": "Connect a Load Video output for one MP4."}),
+            },
+        }
+
+    RETURN_TYPES = ("VIDEO",) * 4
+    RETURN_NAMES = ("variant_1", "variant_2", "variant_3", "variant_4")
+    FUNCTION = "export_videos"
+    CATEGORY = "video/delivery"
+    DESCRIPTION = "Create four MP4 variants. Connect each output to a Save Video node set to MP4 and Auto."
+
+    @classmethod
+    def IS_CHANGED(cls, **kwargs):
+        return float("NaN")  # Each queued export creates its own verified files and provenance record.
+
+    def export_videos(self, video):
+        from .video_payload import EncodedVariant
+
+        roots = comfy_directories()
+        source = input_path(native_video_path(video), roots)
+        validate_export_source(source)
+        run_id = export_run_id()
+        stage = output_root("video_variant_exporter", roots["temp"]) / run_id
+        report_dir = output_root("aigc_delivery", roots["output"]) / run_id
+        variants, report = export_variants(source, stage)
+        report_dir.mkdir(parents=True, exist_ok=False)
+        shutil.copyfile(report, report_dir / report.name)
+        return tuple(EncodedVariant(variant) for variant in variants)
+
+
 class AIGCDeliveryCopy:
     @classmethod
     def INPUT_TYPES(cls):
@@ -119,11 +172,7 @@ class AIGCDeliveryCopy:
         return float("NaN")  # A submitted export gets its own directory even when inputs are unchanged.
 
     def export(self, source_path, output_name, vhs_filenames=None, video=None):
-        roots = {
-            "input": Path(folder_paths.get_input_directory()).resolve(),
-            "output": Path(folder_paths.get_output_directory()).resolve(),
-            "temp": Path(folder_paths.get_temp_directory()).resolve(),
-        }
+        roots = comfy_directories()
         if video is not None and vhs_filenames is not None:
             raise ValueError("Connect only one input from Load Video or VHS.")
         if video is not None:
@@ -138,12 +187,9 @@ class AIGCDeliveryCopy:
             source_path = str(paths[-1])
 
         source = input_path(source_path, roots)
-        if not source.is_file() or source.suffix.lower() != ".mp4":
-            raise ValueError(f"Select one existing MP4 file in place of {source}.")
-        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
-            raise RuntimeError("Add the directory containing ffmpeg and ffprobe to the ComfyUI process PATH.")
+        validate_export_source(source)
         delivery_root = output_root(output_name, roots["output"])
-        run_id = f"{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:8]}"
+        run_id = export_run_id()
         destination = delivery_root / run_id
         variants, report = export_variants(source, destination)
         previews = []
