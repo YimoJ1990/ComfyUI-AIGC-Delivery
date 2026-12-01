@@ -5,6 +5,7 @@
     {
       "id": 1,
       "type": "AIGCDeliveryCopy",
+      "title": "Video Variant Exporter",
       "pos": [160, 120],
       "size": [540, 320],
       "flags": {},
@@ -27,7 +28,16 @@
     }
   ],
   "links": [],
-  "groups": [],
+  "groups": [
+    {
+      "id": 1,
+      "title": "4 MP4s and CSV in output/aigc_delivery/",
+      "bounding": [138, 69, 584, 393],
+      "color": "#3f789e",
+      "font_size": 22,
+      "flags": {}
+    }
+  ],
   "config": {},
   "extra": {"ds": {"scale": 1, "offset": [0, 0]}},
   "version": 0.4
