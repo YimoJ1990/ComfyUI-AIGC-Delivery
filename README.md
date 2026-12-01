@@ -8,8 +8,8 @@ Clone this repository into `ComfyUI/custom_nodes/` and restart ComfyUI. Use a Co
 
 ## Use
 
-Open the [example workflow](workflow.load-video.json) and select one MP4 in **Load Video**. **Video Variant Exporter** sends one variant to each of four **Save Video** nodes. Keep the save format set to **MP4** and the codec set to **Auto**.
+Open the [example workflow](workflow.load-video.json) and select one MP4 in **Load Video**. **Video Variant Exporter** sends one variant to each of four **Save Video** nodes and the matching report to **Save Provenance CSV**. Keep the video save format set to **MP4** and the codec set to **Auto**.
 
 ## Output
 
-Each **Save Video** node returns one playable MP4. Each file gets a unique `identifier` and carries `ai_generated=true` when the source confirms AI generation. The server-side `aigc-provenance.csv` records the original `AIGC` JSON. Match each saved MP4 to its record by SHA-256.
+Each run returns four playable MP4s and one `aigc-provenance.csv`. Each MP4 gets a unique `identifier` and carries `ai_generated=true` when the source confirms AI generation. The CSV records the original `AIGC` JSON. Match each saved MP4 to its record by SHA-256.

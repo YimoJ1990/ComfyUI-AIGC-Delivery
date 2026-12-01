@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import folder_paths
 
+from .delivery import REPORT_NAME
 from .variants import export_variants
 
 
@@ -119,11 +120,14 @@ class VideoVariantExporter:
             },
         }
 
-    RETURN_TYPES = ("VIDEO",) * 4
-    RETURN_NAMES = ("variant_1", "variant_2", "variant_3", "variant_4")
+    RETURN_TYPES = ("VIDEO", "VIDEO", "VIDEO", "VIDEO", "PROVENANCE_CSV")
+    RETURN_NAMES = ("variant_1", "variant_2", "variant_3", "variant_4", "provenance_csv")
     FUNCTION = "export_videos"
     CATEGORY = "video/delivery"
-    DESCRIPTION = "Create four MP4 variants. Connect each output to a Save Video node set to MP4 and Auto."
+    DESCRIPTION = (
+        "Create four MP4 variants and one matching provenance CSV. "
+        "Connect the video outputs to Save Video and the CSV output to Save Provenance CSV."
+    )
 
     @classmethod
     def IS_CHANGED(cls, **kwargs):
@@ -140,8 +144,42 @@ class VideoVariantExporter:
         report_dir = output_root("aigc_delivery", roots["output"]) / run_id
         variants, report = export_variants(source, stage)
         report_dir.mkdir(parents=True, exist_ok=False)
-        shutil.copyfile(report, report_dir / report.name)
-        return tuple(EncodedVariant(variant) for variant in variants)
+        saved_report = report_dir / report.name
+        shutil.copyfile(report, saved_report)
+        return (*(EncodedVariant(variant) for variant in variants), saved_report)
+
+
+class SaveProvenanceCSV:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "csv": ("PROVENANCE_CSV", {"tooltip": "Connect the provenance_csv output of Video Variant Exporter."}),
+            },
+        }
+
+    RETURN_TYPES = ()
+    FUNCTION = "publish"
+    CATEGORY = "video/delivery"
+    OUTPUT_NODE = True
+    DESCRIPTION = "Return the run's provenance CSV as a downloadable file."
+
+    def publish(self, csv):
+        output = Path(folder_paths.get_output_directory()).resolve()
+        report_root = output_root("aigc_delivery", output)
+        report = resolve_source(csv, (report_root,)).resolve(strict=True)
+        if report.name != REPORT_NAME or report.parent.parent != report_root or not report.is_file():
+            raise ValueError("Connect a provenance CSV produced by Video Variant Exporter.")
+
+        # Use the same file and text result fields as the native Save Text node.
+        return {
+            "ui": {
+                "files": [
+                    {"filename": report.name, "subfolder": report.parent.relative_to(output).as_posix(), "type": "output"},
+                ],
+                "text": [report.read_bytes().decode("utf-8-sig")],
+            },
+        }
 
 
 class AIGCDeliveryCopy:
