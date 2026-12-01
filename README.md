@@ -12,6 +12,8 @@ Open the [file path example](workflow.example.json) or the [Load Video example](
 
 ## Use an existing MP4
 
+Use an SDR MP4. Variable-frame-rate sources require an FFmpeg build that supports `-fps_mode`.
+
 - To upload a file, select one MP4 in ComfyUI's **Load Video** node and connect its `VIDEO` output to the `video` input of **AIGC Delivery Copy**.
 - To enter a file path, set `source_path` to the MP4, such as `input/clip.mp4`, `output/video/clip.mp4`, or an absolute file path in an allowed directory.
 - To use a video from ComfyUI's built-in **Save Video** node, save it as an MP4 first, then enter the saved path in `source_path`. Save trimmed or cropped videos as MP4 before using this node.

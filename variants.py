@@ -130,17 +130,24 @@ def audio_overlaps(audio, start, end):
     return audio_start < end and (audio_duration is None or audio_start + audio_duration > start)
 
 
-def ffmpeg_options():
+def ffmpeg_options(video):
     # Older FFmpeg uses -vsync, which was removed after -fps_mode was added.
     help_text = run(["ffmpeg", "-hide_banner", "-h", "full"])
-    frame_sync = ("-fps_mode:v", "passthrough") if "-fps_mode" in help_text else ("-vsync", "0")
+    if "-fps_mode" in help_text:
+        timing = ("-fps_mode:v", "passthrough", "-enc_time_base:v", str(video.time_base))
+    else:
+        pts = video.frame_pts
+        if len(pts) > 2 and any(right - left != pts[1] - pts[0] for left, right in zip(pts, pts[1:])):
+            raise ValueError("Variable frame rate requires an FFmpeg build with -fps_mode support.")
+        # FFmpeg 4.2 can discard the final trimmed frame with a fine encoder time base.
+        timing = ("-vsync", "0")
     colorbalance_help = run(["ffmpeg", "-hide_banner", "-h", "filter=colorbalance"])
     preserve_lightness = any(line.split()[:1] == ["pl"] for line in colorbalance_help.splitlines())
-    return frame_sync, preserve_lightness
+    return (*timing, "-video_track_timescale", str(video.time_base.denominator)), preserve_lightness
 
 
 def render(source, output, video, preset, changes, options):
-    frame_sync, preserve_lightness = options
+    timing, preserve_lightness = options
     trim = preset.trim_edges and len(video.frame_pts) >= 4
     start = video.frame_pts[int(trim)] * video.time_base
     end = (video.frame_pts[-1] if trim else video.end_pts) * video.time_base
@@ -160,8 +167,7 @@ def render(source, output, video, preset, changes, options):
         "ffmpeg", "-v", "error", "-nostdin", "-n", "-xerror", "-copyts", "-filter_threads", "2",
         "-i", str(source), "-map", f"0:{video.stream['index']}", "-map_metadata", "0", "-map_chapters", "-1",
         "-vf", ",".join(filters), "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
-        "-tag:v", "avc1", *frame_sync, "-bf", "0", "-enc_time_base:v", str(video.time_base),
-        "-video_track_timescale", str(video.time_base.denominator),
+        "-tag:v", "avc1", "-bf", "0", *timing,
     ]
     selected_tracks = [("v", video.stream)]
     has_audio = audio_overlaps(video.audio, start, end)
@@ -230,7 +236,7 @@ def export_variants(source: Path, destination: Path) -> tuple[list[Path], Path]:
     identifier_key = metadata_key(video.tags, "identifier")
     identifiers = {video.tags.get(identifier_key, "").casefold()}
     names = [f"{preset.name}.mp4" for preset in PRESETS]
-    options = ffmpeg_options()
+    options = ffmpeg_options(video)
     destination.parent.mkdir(parents=True, exist_ok=True)
 
     with TemporaryDirectory(prefix=".aigc-delivery-", dir=destination.parent) as temporary:
