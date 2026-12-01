@@ -9,7 +9,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function (...args) {
             const result = onNodeCreated?.apply(this, args);
-            this.addWidget("button", "Download CSV", null, () => {
+            this.addWidget("button", "Download Report", null, () => {
                 const file = app.nodeOutputs[this.id]?.files?.[0];
                 if (file?.type !== "output") return;
 

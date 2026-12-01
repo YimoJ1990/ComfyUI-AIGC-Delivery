@@ -2,6 +2,7 @@ import os
 import shutil
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import folder_paths
@@ -126,7 +127,7 @@ class VideoVariantExporter:
     CATEGORY = "video/delivery"
     DESCRIPTION = (
         "Create four MP4 variants and one matching provenance CSV. "
-        "Connect the video outputs to Save Video and the CSV output to Save Provenance CSV."
+        "Connect the video outputs to Save Video and the CSV output to Save Provenance Report."
     )
 
     @classmethod
@@ -156,28 +157,49 @@ class SaveProvenanceCSV:
             "required": {
                 "csv": ("PROVENANCE_CSV", {"tooltip": "Connect the provenance_csv output of Video Variant Exporter."}),
             },
+            "optional": {
+                "file_format": (
+                    ["csv", "txt"],
+                    {"default": "csv", "tooltip": "Use TXT to deliver the same CSV contents as a plain-text file."},
+                ),
+            },
         }
 
     RETURN_TYPES = ()
     FUNCTION = "publish"
     CATEGORY = "video/delivery"
     OUTPUT_NODE = True
-    DESCRIPTION = "Return the run's provenance CSV as a downloadable file."
+    DESCRIPTION = "Return the run's provenance report as a downloadable CSV or TXT file."
 
-    def publish(self, csv):
+    def publish(self, csv, file_format="csv"):
+        if file_format not in ("csv", "txt"):
+            raise ValueError("Select CSV or TXT for the provenance report.")
         output = Path(folder_paths.get_output_directory()).resolve()
         report_root = output_root("aigc_delivery", output)
         report = resolve_source(csv, (report_root,)).resolve(strict=True)
         if report.name != REPORT_NAME or report.parent.parent != report_root or not report.is_file():
             raise ValueError("Connect a provenance CSV produced by Video Variant Exporter.")
 
+        contents = report.read_bytes()
+        attachment = report
+        if file_format == "txt":
+            attachment = report.with_suffix(".txt")
+            with TemporaryDirectory(prefix=".provenance-", dir=report.parent) as temporary:
+                staged_file = Path(temporary) / attachment.name
+                staged_file.write_bytes(contents)
+                staged_file.replace(attachment)
+
         # Use the same file and text result fields as the native Save Text node.
         return {
             "ui": {
                 "files": [
-                    {"filename": report.name, "subfolder": report.parent.relative_to(output).as_posix(), "type": "output"},
+                    {
+                        "filename": attachment.name,
+                        "subfolder": attachment.parent.relative_to(output).as_posix(),
+                        "type": "output",
+                    },
                 ],
-                "text": [report.read_bytes().decode("utf-8-sig")],
+                "text": [contents.decode("utf-8-sig")],
             },
         }
 

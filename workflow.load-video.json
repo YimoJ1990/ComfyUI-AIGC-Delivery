@@ -90,15 +90,15 @@
     {
       "id": 7,
       "type": "SaveProvenanceCSV",
-      "title": "Save Provenance CSV",
+      "title": "Save Provenance Report",
       "pos": [865, 930],
-      "size": [330, 75],
+      "size": [330, 120],
       "flags": {},
       "order": 6,
       "mode": 0,
       "inputs": [{"name": "csv", "type": "PROVENANCE_CSV", "link": 6}],
       "properties": {"Node name for S&R": "SaveProvenanceCSV"},
-      "widgets_values": []
+      "widgets_values": ["csv"]
     }
   ],
   "links": [
